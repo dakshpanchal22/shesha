@@ -51,6 +51,7 @@ const SCREENS = {
 
 function render() {
   $('hdr-screen').textContent = SCREENS[S.screen] ? SCREENS[S.screen].title : S.screen;
+  renderNav();
   const el = $('screen');
   if (S.err) { el.innerHTML = `<div class="empty">${esc(S.err)}</div>`; return; }
   if (S.screen === 'MKT') return renderMKT(el);
@@ -320,7 +321,13 @@ function tickClock() {
   $('clock-utc').textContent = now.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour12: false }) + ' UTC';
 }
 
-$('ftr-keys').innerHTML = Object.entries(SCREENS).map(([k, v]) => `<b>${v.keys}</b> ${v.title}`).join('  ·  ');
+function renderNav() {
+  const nav = $('nav');
+  if (!nav) return;
+  nav.innerHTML = Object.entries(SCREENS).map(([k, v]) =>
+    `<button data-screen="${k}" class="${S.screen === k ? 'on' : ''}">${v.title}</button>`).join('');
+  nav.querySelectorAll('button').forEach((b) => b.onclick = () => go(b.dataset.screen));
+}
 
 // Boot screen: shows on every load, never holds a returning user past ~1.3s.
 (function boot() {
