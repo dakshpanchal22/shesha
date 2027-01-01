@@ -57,6 +57,7 @@ export default {
         case '/v1/alerts': return json(await alerts(env, url));
         case '/v1/candles': return json({ venue: url.searchParams.get('venue') || 'okx', symbol: url.searchParams.get('symbol') || 'BTC', tf: url.searchParams.get('tf') || '1m', candles: await venueCandles(url.searchParams.get('venue') || 'okx', url.searchParams.get('symbol') || 'BTC', url.searchParams.get('tf') || '1m', Number(url.searchParams.get('limit') || 240)) });
         case '/collect': return json(await runIngest(env));
+        case '/v1/diag': return json(await diag());
         default: return json({ error: 'not_found', path: url.pathname }, 404);
       }
     } catch (e) {
@@ -64,6 +65,43 @@ export default {
     }
   }
 };
+
+// Reachability probe: which public feeds can this Worker actually reach, and how fast.
+// Kept because the answer differs by venue and by network, and guessing it costs a day.
+async function diag() {
+  const targets = [
+    ['okx.tickers', 'https://www.okx.com/api/v5/market/tickers?instType=SWAP'],
+    ['okx.candles', 'https://www.okx.com/api/v5/market/candles?instId=BTC-USDT-SWAP&bar=1m&limit=3'],
+    ['bitget.tickers', 'https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES'],
+    ['gate.tickers', 'https://api.gateio.ws/api/v4/futures/usdt/tickers'],
+    ['kraken.ticker', 'https://api.kraken.com/0/public/Ticker?pair=XBTUSD'],
+    ['coinbase.ticker', 'https://api.exchange.coinbase.com/products/BTC-USD/ticker'],
+    ['binance.ticker', 'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=BTCUSDT'],
+    ['bybit.ticker', 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT'],
+    ['mexc.tickers', 'https://contract.mexc.com/api/v1/contract/ticker'],
+    ['kucoin.futures', 'https://api-futures.kucoin.com/api/v1/contracts/active'],
+    ['htx.swap', 'https://api.hbdm.com/linear-swap-ex/market/detail/batch_merged'],
+    ['deribit', 'https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=future'],
+    ['phemex', 'https://api.phemex.com/orders/activeList?symbol=BTCUSD'],
+    ['coinex', 'https://api.coinex.com/v2/futures/ticker'],
+    ['cryptocom', 'https://api.crypto.com/exchange/v1/public/get-tickers?instrument_name=BTCUSD-PERP'],
+    ['okx.tickers2', 'https://www.okx.com/api/v5/market/tickers?instType=SWAP'],
+    ['coingecko.global', 'https://api.coingecko.com/api/v3/global'],
+    ['defillama.chains', 'https://api.llama.fi/v2/chains']
+  ];
+  const out = [];
+  for (const [name, url] of targets) {
+    const t0 = Date.now();
+    try {
+      const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', accept: 'application/json' } });
+      const txt = await r.text();
+      out.push({ name, status: r.status, ms: Date.now() - t0, bytes: txt.length, ok: r.ok });
+    } catch (e) {
+      out.push({ name, status: 0, ms: Date.now() - t0, error: String((e && e.message) || e).slice(0, 120), ok: false });
+    }
+  }
+  return { checked_at: new Date().toISOString(), targets: out };
+}
 
 async function health(env) {
   const now = Date.now();
@@ -140,15 +178,16 @@ async function runIngest(env) {
   for (const r of records) {
     if (!r.market) continue; // funding-only rows handled below
     stmts.push(env.DB.prepare(
-      `INSERT INTO quotes (venue, market, symbol, last, bid, ask, mark, vol_usd, funding, next_funding_ms, oi_usd, ts, seen)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `INSERT INTO quotes (venue, market, symbol, last, bid, ask, mark, vol_usd, funding, next_funding_ms, oi_usd, ts, seen, quote_ccy)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT(venue, market, symbol) DO UPDATE SET
          last=excluded.last, bid=excluded.bid, ask=excluded.ask, mark=excluded.mark,
          vol_usd=excluded.vol_usd, funding=COALESCE(excluded.funding, quotes.funding),
          next_funding_ms=COALESCE(excluded.next_funding_ms, quotes.next_funding_ms),
-         oi_usd=COALESCE(excluded.oi_usd, quotes.oi_usd), ts=excluded.ts, seen=excluded.seen`
+         oi_usd=COALESCE(excluded.oi_usd, quotes.oi_usd), ts=excluded.ts, seen=excluded.seen,
+         quote_ccy=excluded.quote_ccy`
     ).bind(r.venue, r.market, r.symbol, r.last ?? null, r.bid ?? null, r.ask ?? null, r.mark ?? null,
-      r.vol_usd ?? null, r.funding ?? null, r.next_funding_ms ?? null, r.oi_usd ?? null, r.ts ?? now, now));
+      r.vol_usd ?? null, r.funding ?? null, r.next_funding_ms ?? null, r.oi_usd ?? null, r.ts ?? now, now, r.quote_ccy ?? null));
   }
   // funding-only rows patch the perp leg
   for (const r of records) {

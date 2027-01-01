@@ -323,5 +323,8 @@ render();
 loadBoard();
 if (S.screen === 'DES') loadSym();
 setInterval(loadBoard, 20000);
+// While a screen is open it also pokes the collector, so the store keeps filling even
+// when the scheduled trigger is not the thing keeping it alive.
+setInterval(() => { fetch(API + '/collect', { cache: 'no-store' }).catch(() => {}); }, 300000);
 setInterval(() => { if (S.screen === 'DES') loadSym(); }, 15000);
 setInterval(() => { if (S.screen === 'DES') loadChart(); }, 45000);

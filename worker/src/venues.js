@@ -122,6 +122,58 @@ export async function gate(now, perpSymbols) {
   return out;
 }
 
+
+// ---------------- MEXC: perps (reachable from Cloudflare egress where OKX/Bitget/Bybit are not) ----------------
+export async function mexc(now) {
+  const d = await jget('https://contract.mexc.com/api/v1/contract/ticker');
+  const out = [];
+  for (const t of (d && d.data) || []) {
+    if (!t.symbol || !t.symbol.endsWith('_USDT')) continue;
+    const symbol = t.symbol.split('_')[0];
+    const last = num(t.lastPrice);
+    out.push(rec({
+      venue: 'mexc', market: 'perp', symbol, quote_ccy: 'USDT', venue_symbol: t.symbol,
+      last, bid: num(t.bid1), ask: num(t.ask1), mark: num(t.fairPrice),
+      vol_usd: num(t.amount24) ?? 0, oi_usd: num(t.holdVol) ? num(t.holdVol) * (last ?? 0) : null,
+      funding: num(t.fundingRate), ts: num(t.timestamp) || now
+    }));
+  }
+  return out;
+}
+
+// ---------------- HTX (Huobi): perps ----------------
+export async function htx(now) {
+  const d = await jget('https://api.hbdm.com/linear-swap-ex/market/detail/batch_merged');
+  const out = [];
+  for (const t of (d && d.ticks) || []) {
+    if (!t.contract_code || !t.contract_code.endsWith('-USDT')) continue;
+    const symbol = t.contract_code.split('-')[0];
+    out.push(rec({
+      venue: 'htx', market: 'perp', symbol, quote_ccy: 'USDT', venue_symbol: t.contract_code,
+      last: num(t.close), bid: num(t.bid && t.bid[0]), ask: num(t.ask && t.ask[0]), mark: null,
+      vol_usd: num(t.trade_turnover) ?? 0, oi_usd: null,
+      funding: num(t.funding_rate), ts: num(t.trade_time) || now
+    }));
+  }
+  return out;
+}
+
+// ---------------- Gate spot: the same-currency leg that makes basis honest ----------------
+export async function gateSpot(now) {
+  const d = await jget('https://api.gateio.ws/api/v4/spot/tickers');
+  const out = [];
+  for (const t of (Array.isArray(d) ? d : [])) {
+    if (!t.currency_pair || !t.currency_pair.endsWith('_USDT')) continue;
+    const symbol = t.currency_pair.split('_')[0];
+    out.push(rec({
+      venue: 'gate', market: 'spot', symbol, quote_ccy: 'USDT', venue_symbol: t.currency_pair,
+      last: num(t.last), bid: num(t.highest_bid), ask: num(t.lowest_ask), mark: null,
+      vol_usd: num(t.quote_volume) ?? 0, oi_usd: null, funding: null, ts: now
+    }));
+  }
+  return out;
+}
+
 // ---------------- Kraken: spot, USD quoted (explicitly labelled) ----------------
 const KRAKEN_PAIRS = {
   BTC: 'XBTUSD', ETH: 'ETHUSD', SOL: 'SOLUSD', XRP: 'XRPUSD', ADA: 'ADAUSD',
@@ -149,6 +201,23 @@ export async function kraken(now, symbols) {
       vol_usd: volBase !== null && vwap !== null ? volBase * vwap : 0,
       oi_usd: null, ts: now
     }));
+  }
+  return out;
+}
+
+// ---------------- Coinbase: spot, USD quoted ----------------
+const CB = { BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD', XRP: 'XRP-USD', DOGE: 'DOGE-USD', ADA: 'ADA-USD' };
+export async function coinbase(now, symbols) {
+  const out = [];
+  for (const s of symbols.slice(0, 12)) {
+    const id = CB[s];
+    if (!id) continue;
+    try {
+      const d = await jget('https://api.exchange.coinbase.com/products/' + id + '/ticker', 5000);
+      out.push(rec({ venue: 'coinbase', market: 'spot', symbol: s, quote_ccy: 'USD', venue_symbol: id,
+        last: num(d.price), bid: num(d.bid), ask: num(d.ask), mark: null,
+        vol_usd: (num(d.volume) ?? 0) * (num(d.price) ?? 0), oi_usd: null, funding: null, ts: num(d.time) ? Date.parse(d.time) : now }));
+    } catch (e) { /* one symbol failing must not kill the tick */ }
   }
   return out;
 }
@@ -193,14 +262,16 @@ export async function ingestAll(now) {
     }
   };
 
-  // Universe: every USDT perp OKX lists. Ranking happens in the engine, not here.
-  const okxRows = await stage('okx', () => okx(now, null));
-  const symbols = [...new Set(okxRows.filter((r) => r.market === 'perp').map((r) => r.symbol))];
-
-  await stage('bitget', () => bitget(now, symbols));
-  await stage('gate', () => gate(now, symbols));
+  // Reachability decides the venue set, not preference. Measured from Cloudflare egress
+  // (see /v1/diag): OKX and Bitget rate-limit or block it, Gate/MEXC/HTX/Kraken/Coinbase answer.
+  await stage('gate', () => gate(now, null));
+  await stage('mexc', () => mexc(now));
+  await stage('htx', () => htx(now));
+  await stage('gate-spot', () => gateSpot(now));
+  const symbols = [...new Set(records.filter((r) => r.market === 'perp').map((r) => r.symbol))];
   await stage('kraken', () => kraken(now, symbols));
-  await stage('okx-funding', () => okxFunding(symbols.slice(0, 12), now));
+  await stage('okx', () => okx(now, symbols));            // best effort: 429s are normal from here
+  await stage('coinbase', () => coinbase(now, symbols));
 
   return { records, runs, symbols };
 }

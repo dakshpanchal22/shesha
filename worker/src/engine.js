@@ -74,6 +74,8 @@ export function computeBoard(rows, now) {
   }
   const out = [];
   for (const [symbol, legs] of bySymbol) {
+    const ccyOf = (l) => l.quote_ccy || (l.venue === 'kraken' || l.venue === 'coinbase' ? 'USD' : 'USDT');
+    for (const l of legs) l.quote_ccy = ccyOf(l);
     const perp = legs.filter((l) => l.market === 'perp' && l.last !== null && now - (l.ts || l.seen) <= DEAD_MS);
     const spotUsdt = legs.filter((l) => l.market === 'spot' && l.quote_ccy === 'USDT' && l.last !== null && now - (l.ts || l.seen) <= DEAD_MS);
     const spotUsd = legs.filter((l) => l.market === 'spot' && l.quote_ccy === 'USD' && l.last !== null && now - (l.ts || l.seen) <= DEAD_MS);
