@@ -115,7 +115,7 @@ export async function gate(now, perpSymbols) {
       venue: 'gate', market: 'perp', symbol, quote_ccy: 'USDT',
       last, bid: num(t.highest_bid), ask: num(t.lowest_ask), mark: num(t.mark_price),
       vol_usd: num(t.volume_24h_settle) ?? 0,
-      oi_usd: (num(t.total_size) ?? 0) * (last ?? 0) || null,
+      oi_usd: null, // Gate publishes open interest in contracts; the multiplier is not in this feed, so we do not show a number we cannot defend
       funding: num(t.funding_rate), ts: num(t.t) ? num(t.t) * 1000 : now
     }));
   }

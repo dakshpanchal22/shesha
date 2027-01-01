@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KRYPTO SHESHA · terminal</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="hdr">
+  <div class="brand"><span class="mark">◆</span> KRYPTO SHESHA</div>
+  <div class="hdr-mid" id="hdr-screen">MARKETS</div>
+  <div class="hdr-right">
+    <span class="pill" id="conn">connecting</span>
+    <span class="clock" id="clock">--:--:-- IST</span>
+    <span class="clock dim" id="clock-utc">--:--:-- UTC</span>
+  </div>
+</header>
+
+<div id="cmdwrap">
+  <span class="prompt">&gt;</span>
+  <input id="cmd" autocomplete="off" spellcheck="false" placeholder="type a mnemonic: MKT  DES  LAG  SYS  DOC   or  BTC DES">
+  <span class="hint" id="cmd-hint">TAB completes · F1–F5 screens</span>
+</div>
+
+<main id="screen"></main>
+
+<footer id="ftr">
+  <span id="ftr-keys"></span>
+  <span id="ftr-src" class="dim"></span>
+</footer>
+<script src="chart.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
