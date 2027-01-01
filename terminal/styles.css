@@ -56,7 +56,8 @@ tbody tr.sel{background:#141b24;box-shadow:inset 2px 0 0 var(--amber)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .card .kv{display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:6px 0 0;border:0;font-size:11px}
 .card .kv .k{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .kv .v{text-align:right;overflow-wrap:anywhere;white-space:normal}
+.card .kv .v{text-align:right;overflow-wrap:anywhere;white-space:normal;min-width:0}
+.card .err{margin-top:6px;color:var(--down);font-size:10.5px;overflow-wrap:anywhere;line-height:1.35}
 .kv .k{color:var(--dim);font-size:11px}
 .kv .v{text-align:right;font-variant-numeric:tabular-nums}
 canvas{display:block;width:100%;flex:1 1 auto;min-height:260px}
