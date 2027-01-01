@@ -1,9 +1,10 @@
 // Krypto Shesha terminal. Vanilla JS, no framework, no build step.
 // Every number rendered here comes from /v1 and carries the source stamp it arrived with.
 
-const API = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
-  ? ''
-  : (localStorage.getItem('shesha.api') || 'https://shesha-api.dakshp5455.workers.dev');
+const API = new URLSearchParams(location.search).get('api')
+  || (location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+    ? ''
+    : (localStorage.getItem('shesha.api') || 'https://shesha-api.dakshp5455.workers.dev'));
 
 const S = {
   screen: 'MKT', symbol: 'BTC', tf: '1m', venue: 'okx',
