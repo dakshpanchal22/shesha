@@ -247,9 +247,9 @@ async function renderSYS(el) {
     const ing = (h.layers && h.layers.ingestion) || [];
     const col = h.collector || {};
     const mins = (ms) => (Number.isFinite(ms) ? (ms < 60000 ? Math.round(ms / 1000) + 's' : (ms / 60000).toFixed(1) + 'm') : 'never');
-    const card = (title, big, bigClass, rows) => `<div class="card"><h4>${title}</h4>
+    const card = (title, big, bigClass, rows, err) => `<div class="card"><h4>${title}</h4>
       <div class="big ${bigClass}">${big}</div>
-      <div class="kv">${rows.map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join('')}</div></div>`;
+      <div class="kv">${rows.map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join('')}</div>${err ? `<div class="err">${esc(err)}</div>` : ''}</div>`;
 
     // OK only if the collector actually ran recently. Silence is not health.
     const collectorState = (col.last_error && (col.last_attempt_age_ms === null || col.last_attempt_age_ms < 660000))
@@ -280,7 +280,7 @@ async function renderSYS(el) {
         ['fetch ms', String(i.ms ?? '—')],
         ['last success', Number.isFinite(i.last_ok_age_ms) ? mins(i.last_ok_age_ms) + ' ago' : 'never'],
         ['last attempt', mins(i.attempt_age_ms) + ' ago'],
-      ])).replace('</div></div>', (i.err ? `<div class="err">${esc(i.err)}</div>` : '') + '</div>')}
+      ], i.err)).join('')}
     </div>`;
   } catch (e) {
     el.innerHTML = `<div class="empty">health failed: ${esc(e.message)}<br><span class="dim">this screen cannot report health it could not read</span></div>`;
