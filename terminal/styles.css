@@ -67,6 +67,17 @@ canvas{display:block;width:100%;flex:1 1 auto;min-height:260px}
 .card .big{font-size:16px}
 pre.doc{margin:0;padding:12px;white-space:pre-wrap;color:var(--text);font:11.5px/1.6 var(--mono)}
 @media (max-width:860px){
+  /* A phone gets the four columns that answer "what is it, what is it worth, is it clean",
+     and the rest of the row lives one tap away on the contract page. Nothing is clipped. */
+  th[data-col="disp"], td[data-col="disp"],
+  th[data-col="legs"], td[data-col="legs"],
+  th[data-col="fund"], td[data-col="fund"],
+  th[data-col="oi"], td[data-col="oi"],
+  th[data-col="vol"], td[data-col="vol"],
+  th[data-col="age"], td[data-col="age"]{display:none}
+  td[data-col="sym"]{position:sticky;left:0;background:var(--bg);z-index:1}
+  th[data-col="sym"]{position:sticky;left:0;background:var(--panel);z-index:2}
+  tbody tr:hover td[data-col="sym"]{background:#0e141b}
   .des{grid-template-columns:1fr;height:auto}
   .des .left{border-right:0;border-bottom:1px solid var(--line)}
   #hdr{height:34px;gap:8px;padding:0 8px}
