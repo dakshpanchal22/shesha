@@ -68,30 +68,30 @@ function renderMKT(el) {
   const k = S.sort.key, dir = S.sort.dir;
   const sorted = [...rows].sort((a, b) => ((a[k] ?? -1e18) - (b[k] ?? -1e18)) * dir);
   const head = [
-    ['symbol', 'ASSET', 'l'], ['price', 'LAST'], ['dispersion_bps', 'DISP bps'],
-    ['legs', 'LEGS'], ['basis_bps', 'BASIS bps'], ['funding_annual_pct', 'FUND %ann'],
-    ['oi_usd', 'OPEN INT $'], ['vol_usd', 'VOL 24H $'], ['age', 'AGE'], ['q', 'Q']
+    ['symbol', 'ASSET', 'l', 'sym'], ['price', 'LAST', '', 'px'], ['dispersion_bps', 'DISP bps', '', 'disp'],
+    ['legs', 'LEGS', '', 'legs'], ['basis_bps', 'BASIS bps', '', 'basis'], ['funding_annual_pct', 'FUND %ann', '', 'fund'],
+    ['oi_usd', 'OPEN INT $', '', 'oi'], ['vol_usd', 'VOL 24H $', '', 'vol'], ['age', 'AGE', '', 'age'], ['q', 'Q', '', 'q']
   ];
   const stale = sorted.filter((r) => r.degraded).length;
   const banner = stale
     ? `<div class="banner">${stale} of ${sorted.length} assets are degraded: ${esc((sorted.find((r) => r.degraded) || {}).degraded_reason || 'inputs are stale')}. Rows marked DEG in the Q column are the affected ones.</div>`
     : `<div class="banner ok">All ${sorted.length} assets are clean composites on fresh legs.</div>`;
   el.innerHTML = banner + `<table>
-    <thead><tr>${head.map(([key, label, cls]) => `<th class="${cls || ''}" data-sort="${key}">${label}${S.sort.key === key ? (S.sort.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('')}</tr></thead>
+    <thead><tr>${head.map(([key, label, cls, col]) => `<th class="${cls || ''}" data-col="${col}" data-sort="${key}">${label}${S.sort.key === key ? (S.sort.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('')}</tr></thead>
     <tbody>${sorted.map((r) => {
       const legs = `${r.fresh_legs}/${r.total_legs}`;
       const qcls = r.degraded ? 'warn' : '';
       return `<tr data-sym="${r.symbol}">
-        <td class="l"><span class="sym">${r.symbol}</span><span class="dim">/USDT</span></td>
-        <td>${px(r.price)}</td>
-        <td class="${Math.abs(r.dispersion_bps || 0) > 10 ? 'amber' : ''}">${num(r.dispersion_bps)}</td>
-        <td>${legs}${r.degraded ? ' <span class="tag warn" title="' + esc(r.degraded_reason) + '">!</span>' : ''}</td>
-        <td class="${Math.abs(r.basis_bps || 0) > 15 ? 'amber' : ''}">${num(r.basis_bps)}</td>
-        <td class="${r.funding_annual_pct > 0 ? 'up' : r.funding_annual_pct < 0 ? 'down' : ''}">${num(r.funding_annual_pct)}</td>
-        <td>${money(r.oi_usd)}</td>
-        <td>${money(r.vol_usd)}</td>
-        <td class="dim">${age(r.stalest_ms)}</td>
-        <td>${r.degraded ? '<span class="tag warn">DEG</span>' : '<span class="tag">OK</span>'}</td>
+        <td class="l" data-col="sym"><span class="sym">${r.symbol}</span><span class="dim">/USDT</span></td>
+        <td data-col="px">${px(r.price)}</td>
+        <td data-col="disp" class="${Math.abs(r.dispersion_bps || 0) > 10 ? 'amber' : ''}">${num(r.dispersion_bps)}</td>
+        <td data-col="legs">${legs}${r.degraded ? ' <span class="tag warn" title="' + esc(r.degraded_reason) + '">!</span>' : ''}</td>
+        <td data-col="basis" class="${Math.abs(r.basis_bps || 0) > 15 ? 'amber' : ''}">${num(r.basis_bps)}</td>
+        <td data-col="fund" class="${r.funding_annual_pct > 0 ? 'up' : r.funding_annual_pct < 0 ? 'down' : ''}">${num(r.funding_annual_pct)}</td>
+        <td data-col="oi">${money(r.oi_usd)}</td>
+        <td data-col="vol">${money(r.vol_usd)}</td>
+        <td data-col="age" class="dim">${age(r.stalest_ms)}</td>
+        <td data-col="q">${r.degraded ? '<span class="tag warn">DEG</span>' : '<span class="tag">OK</span>'}</td>
       </tr>`;
     }).join('')}</tbody></table>`;
   el.querySelectorAll('th[data-sort]').forEach((th) => th.onclick = () => {
