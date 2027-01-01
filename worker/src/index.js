@@ -173,9 +173,15 @@ async function runIngest(env) {
   const t0 = Date.now();
   const { records, runs } = await ingestAll(now);
 
+  // The free D1 plan meters rows written, so we store the names that trade, not all 5,000.
+  const perpVol = new Map();
+  for (const r of records) if (r.market === 'perp' && r.vol_usd) perpVol.set(r.symbol, (perpVol.get(r.symbol) || 0) + r.vol_usd);
+  const keep = new Set([...perpVol.entries()].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([s]) => s));
+  const kept = records.filter((r) => keep.has(r.symbol));
+
   // latest legs: one row per venue/market/symbol
   const stmts = [];
-  for (const r of records) {
+  for (const r of kept) {
     if (!r.market) continue; // funding-only rows handled below
     stmts.push(env.DB.prepare(
       `INSERT INTO quotes (venue, market, symbol, last, bid, ask, mark, vol_usd, funding, next_funding_ms, oi_usd, ts, seen, quote_ccy)
@@ -190,7 +196,7 @@ async function runIngest(env) {
       r.vol_usd ?? null, r.funding ?? null, r.next_funding_ms ?? null, r.oi_usd ?? null, r.ts ?? now, now, r.quote_ccy ?? null));
   }
   // funding-only rows patch the perp leg
-  for (const r of records) {
+  for (const r of kept) {
     if (r.market) continue;
     stmts.push(env.DB.prepare(
       'UPDATE quotes SET funding = ?, next_funding_ms = ? WHERE venue = ? AND market = ? AND symbol = ?'
@@ -201,7 +207,7 @@ async function runIngest(env) {
   const minute = new Date(now).getUTCMinutes();
   const writeHist = minute % 15 < 5;
   if (writeHist) {
-    const top = [...records].filter((r) => r.market && r.vol_usd).sort((a, b) => b.vol_usd - a.vol_usd).slice(0, 120);
+    const top = [...kept].filter((r) => r.market && r.vol_usd).sort((a, b) => b.vol_usd - a.vol_usd).slice(0, 120);
     for (const r of top) {
       stmts.push(env.DB.prepare(
         'INSERT OR REPLACE INTO quote_hist (ts, venue, market, symbol, last, vol_usd) VALUES (?,?,?,?,?,?)'
@@ -217,6 +223,10 @@ async function runIngest(env) {
     stmts.push(env.DB.prepare('INSERT INTO runs (ts, venue, ok, rows, ms, err) VALUES (?,?,?,?,?,?)')
       .bind(r.ts, r.venue, r.ok, r.rows, r.ms, r.err));
   }
+  // housekeeping: a leg nobody has refreshed for longer than the dead window is not data,
+  // it is a stale row that would keep a dead venue in the provenance list forever.
+  stmts.push(env.DB.prepare('DELETE FROM quotes WHERE seen < ?').bind(now - 1200000));
+
   // alerts
   const { results: ruleRows } = await env.DB.prepare('SELECT * FROM rules WHERE enabled = 1').all();
   const { results: latest } = await env.DB.prepare('SELECT * FROM quotes').all();
@@ -235,7 +245,7 @@ async function runIngest(env) {
   return {
     ok: true, ts: now, ms: Date.now() - t0,
     venues: runs.map((r) => ({ venue: r.venue, ok: !!r.ok, rows: r.rows, ms: r.ms, err: r.err })),
-    quotes: records.filter((r) => r.market).length,
+    quotes: kept.filter((r) => r.market).length,
     hist_written: writeHist,
     alerts_fired: fired.length,
     statements: stmts.length
