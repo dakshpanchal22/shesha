@@ -7,7 +7,7 @@ const API = new URLSearchParams(location.search).get('api')
     : (localStorage.getItem('shesha.api') || 'https://shesha-api.dakshp5455.workers.dev'));
 
 const S = {
-  screen: 'MKT', symbol: 'BTC', tf: '1m', venue: 'okx',
+  screen: 'MKT', symbol: 'BTC', tf: '1m', venue: 'gate',
   board: null, boardAt: 0, sym: null, symAt: 0, sort: { key: 'vol_usd', dir: -1 },
   err: null
 };
@@ -116,7 +116,7 @@ function renderDES(el) {
         </div>
         <div class="chartbar">
           <span class="dim">CHART</span>
-          ${['okx', 'bitget', 'gate'].map((v) => `<button data-venue="${v}" class="${S.venue === v ? 'on' : ''}">${v.toUpperCase()}</button>`).join('')}
+          ${['gate', 'okx'].map((v) => `<button data-venue="${v}" class="${S.venue === v ? 'on' : ''}">${v.toUpperCase()}</button>`).join('')}
           <span style="width:10px"></span>
           ${['1m', '15m', '1h', '1d'].map((t) => `<button data-tf="${t}" class="${S.tf === t ? 'on' : ''}">${t}</button>`).join('')}
           <span class="dim" style="margin-left:auto">VWAP violet · volume bars</span>
