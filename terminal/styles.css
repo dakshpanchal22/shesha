@@ -22,9 +22,14 @@ body{background:var(--bg);color:var(--text);font:12px/1.45 var(--mono);-webkit-f
 #cmd{flex:1;background:transparent;border:0;outline:0;color:var(--text);font:12px var(--mono)}
 #cmd::placeholder{color:var(--dim2)}
 #cmdwrap .hint{color:var(--dim2);font-size:10px}
-#screen{height:calc(100vh - 38px - 32px - 22px);overflow:auto;padding:0}
-#ftr{display:flex;align-items:center;gap:12px;height:22px;padding:0 12px;border-top:1px solid var(--line);background:var(--panel);font-size:10px;color:var(--dim)}
-#ftr-keys b{color:var(--amber);font-weight:600}
+#screen{height:calc(100vh - 38px - 32px - 30px);overflow:auto;padding:0}
+#ftr{display:flex;align-items:center;gap:14px;height:30px;padding:0 8px;border-top:1px solid var(--line);background:var(--panel);font-size:10px;color:var(--dim)}
+#nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+#nav::-webkit-scrollbar{display:none}
+#nav button{background:transparent;border:0;border-bottom:1px solid transparent;color:var(--dim);font:10px var(--mono);letter-spacing:.1em;padding:5px 8px;cursor:pointer;white-space:nowrap}
+#nav button:hover{color:var(--text)}
+#nav button.on{color:var(--amber);border-bottom-color:var(--amber)}
+
 
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{position:sticky;top:0;background:var(--panel);color:var(--dim);font-weight:500;text-align:right;padding:5px 8px;border-bottom:1px solid var(--line2);font-size:10px;letter-spacing:.08em;cursor:pointer;user-select:none;white-space:nowrap}
@@ -71,11 +76,11 @@ pre.doc{margin:0;padding:12px;white-space:pre-wrap;color:var(--text);font:11.5px
   .clock{font-size:10px}
   #clock-utc{display:none}
   .hide-sm{display:none}
-  #screen{height:calc(100vh - 34px - 32px - 22px);overflow:auto;-webkit-overflow-scrolling:touch}
+  #screen{height:calc(100vh - 34px - 32px - 34px);overflow:auto;-webkit-overflow-scrolling:touch}
   table{font-size:11px}
   th,td{padding:4px 6px}
-  #ftr{font-size:9px;overflow:hidden;white-space:nowrap}
-  #ftr-keys{display:none}
+  #ftr{font-size:9px;overflow:hidden;white-space:nowrap;height:34px}
+  #nav button{padding:7px 9px;font-size:9.5px}
   #ftr-src{font-size:9px}
   .quote{flex-wrap:wrap;gap:8px}
   .quote .px{font-size:18px}
