@@ -251,19 +251,24 @@ async function renderSYS(el) {
       <div class="big ${bigClass}">${big}</div>
       <div class="kv">${rows.map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join('')}</div></div>`;
 
-    const collectorState = col.last_error && (col.last_attempt_age_ms === null || col.last_attempt_age_ms < 600000)
-      ? ['FAILED', 'down'] : ['OK', 'teal'];
+    // OK only if the collector actually ran recently. Silence is not health.
+    const collectorState = (col.last_error && (col.last_attempt_age_ms === null || col.last_attempt_age_ms < 660000))
+      ? ['FAILED', 'down']
+      : (col.last_attempt_age_ms === null ? ['NEVER RAN', 'down']
+        : (col.last_attempt_age_ms > 660000 ? ['STOPPED', 'down'] : ['OK', 'teal']));
 
     el.innerHTML = `<div class="cards">
       ${card('COLLECTOR', collectorState[0], collectorState[1], [
         ['last attempt', h.collector && h.collector.last_attempt_ts ? new Date(h.collector.last_attempt_ts).toISOString().slice(11, 19) + 'Z · ' + mins(h.collector.last_attempt_age_ms) + ' ago' : 'never'],
         ['last success', h.collector && h.collector.last_success_ts ? new Date(h.collector.last_success_ts).toISOString().slice(11, 19) + 'Z' : 'never'],
-        ['last error', h.collector && h.collector.last_error ? '<span class="down">' + esc(h.collector.last_error) + '</span>' : 'none recorded']
+        ['last error', h.collector && h.collector.last_error ? '<span class="down">' + esc(h.collector.last_error) + '</span>' : (collectorState[0] === 'OK' ? 'none' : '<span class="down">no error recorded — the run never reached the database</span>')]
       ])}
-      ${card('BOARD', S.board ? String(S.board.count) : '—', S.board && S.board.count ? 'teal' : 'down', [
-        ['generated', S.board && (S.board.generated_at || S.board.as_of) ? new Date(S.board.generated_at || S.board.as_of).toISOString().replace('T', ' ').slice(0, 19) + 'Z' : 'never'],
-        ['age', S.board && (S.board.generated_at || S.board.as_of) ? mins(Date.now() - new Date(S.board.generated_at || S.board.as_of).getTime()) : '—'],
-        ['rows served', S.board ? String((S.board.rows || []).length) : '0']
+      ${card('BOARD', S.board ? String((S.board.rows || []).length) : '—', (S.board && (S.board.rows || []).length) ? 'teal' : 'down', [
+        ['assets served', S.board ? String((S.board.rows || []).length) : '0'],
+        ['newest data', (S.board && (S.board.rows || []).length)
+          ? mins(Math.min(...S.board.rows.map((r) => (Number.isFinite(r.stalest_ms) ? r.stalest_ms : Infinity)))) + ' old'
+          : 'no rows stored'],
+        ['answered at', S.board && (S.board.generated_at || S.board.as_of) ? new Date(S.board.generated_at || S.board.as_of).toISOString().slice(11, 19) + 'Z' : '—']
       ])}
       ${card('STORAGE', (h.layers && h.layers.storage && h.layers.storage.quotes != null) ? String(h.layers.storage.quotes) + ' legs' : '—', '', [
         ['quote rows', String((h.layers.storage || {}).quotes ?? '—')],
@@ -275,8 +280,7 @@ async function renderSYS(el) {
         ['fetch ms', String(i.ms ?? '—')],
         ['last success', Number.isFinite(i.last_ok_age_ms) ? mins(i.last_ok_age_ms) + ' ago' : 'never'],
         ['last attempt', mins(i.attempt_age_ms) + ' ago'],
-        ...(i.err ? [['error', '<span class="down">' + esc(i.err) + '</span>']] : [])
-      ])).join('')}
+      ])).replace('</div></div>', (i.err ? `<div class="err">${esc(i.err)}</div>` : '') + '</div>')}
     </div>`;
   } catch (e) {
     el.innerHTML = `<div class="empty">health failed: ${esc(e.message)}<br><span class="dim">this screen cannot report health it could not read</span></div>`;
