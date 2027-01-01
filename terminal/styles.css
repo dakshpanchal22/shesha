@@ -76,11 +76,13 @@ pre.doc{margin:0;padding:12px;white-space:pre-wrap;color:var(--text);font:11.5px
   .clock{font-size:10px}
   #clock-utc{display:none}
   .hide-sm{display:none}
-  #screen{height:calc(100vh - 34px - 32px - 34px);overflow:auto;-webkit-overflow-scrolling:touch}
+  #screen{height:calc(100vh - 34px - 32px - 38px);overflow:auto;-webkit-overflow-scrolling:touch}
   table{font-size:11px}
   th,td{padding:4px 6px}
-  #ftr{font-size:9px;overflow:hidden;white-space:nowrap;height:34px}
-  #nav button{padding:7px 9px;font-size:9.5px}
+  #ftr{font-size:9px;overflow:hidden;white-space:nowrap;height:38px;gap:0;padding:0 4px;align-items:stretch}
+  #ftr-src{display:none}
+  #nav{width:100%;align-items:stretch}
+  #nav button{padding:0 11px;font-size:9.5px;letter-spacing:.06em;border-bottom-width:2px}
   #ftr-src{font-size:9px}
   .quote{flex-wrap:wrap;gap:8px}
   .quote .px{font-size:18px}
