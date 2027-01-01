@@ -65,20 +65,37 @@ the venue's clock is ahead of the engine's. The screen does not correct it (`src
 
 ## Sources, as observed
 
-Three spot venues, all public feeds, all tagged `public`:
+**Rewritten 1 Jan 2027 against the live rebuild, not the 26 December build.** The venue set
+changed because reachability from the host changed: the Worker that runs ingestion cannot
+reach several venues that answer fine from a laptop. The measurement is public at
+`https://shesha-api.dakshp5455.workers.dev/v1/diag`, which prints status, latency and payload
+size for every source on every call.
 
-| Venue | `feed_id` | Symbols observed | Timestamp behaviour observed |
-|---|---|---|---|
-| Coinbase | `coinbase.spot` | `BTC-USD`, `ETH-USD`, `SOL-USD`, `XRP-USD` | Publishes `venue_ts`; latencies of 560 ms to 1693 ms observed |
-| Kraken | `kraken.spot` | `XBTUSD`, `ETHUSD`, `SOLUSD`, `XRPUSD` | `venue_ts` null on every row observed, so every Kraken row is marked `delayed` and `latency_ms` is null |
-| OKX | `okx.spot` | `BTC-USDT`, `ETH-USDT`, `SOL-USDT`, `XRP-USDT` | Publishes `venue_ts`; latency of 743 ms observed |
+| Venue | `feed_id` | Markets | Quote ccy | Timestamp behaviour | What it cannot tell you |
+|---|---|---|---|---|---|
+| Gate | `gate.perp` | perp | USDT | publishes its own `ts` | open interest is published in contracts and the multiplier is not in the ticker, so open interest is **not** shown for Gate |
+| MEXC | `mexc.perp` | perp | USDT | publishes `timestamp` | funding and open interest are whatever the ticker carries, not re-polled per instrument |
+| HTX | `htx.perp` | perp | USDT | publishes `trade_time` | no open interest in this feed |
+| Gate | `gate.spot` | spot | USDT | engine receipt time only | this is the leg that makes basis same-currency |
+| Kraken | `kraken.spot` | spot | USD | no venue timestamp in this feed | USD quoted, never mixed into a USDT basis |
+| Coinbase | `coinbase.spot` | spot | USD | publishes `time` | per-product calls, so a fixed short list only |
+| OKX | `okx.perp` / `okx.spot` | perp, spot | USDT | publishes `ts` | **best effort only**: rate-limits this host (429) most of the time. Its rows go stale and drop out |
 
-Four assets, twelve quotes (`/v1/health` reported `assets: 4, quotes: 12`).
+Measured from Cloudflare egress on 1 Jan 2027: OKX tickers 200/429 intermittently, OKX candles
+429, Bitget 403, Binance 403, Bybit 403, CoinGecko 429, Gate 200, MEXC 200, HTX 200, KuCoin 200
+but a 1.5 MB payload, Kraken 200, Coinbase 200, DefiLlama 200.
 
-Note what the symbol column says: two of the three venues quote against **USD**, and OKX
-quotes against **USDT**. No conversion appears anywhere in the terminal, and the terminal does
-no arithmetic on prices at all. Whether the engine converts is not visible from here. This is
-defect 2 below.
+### Composite, basis and degradation in this build
+
+- A composite is the median of perp legs quoted in **USDT**, needing at least two legs inside
+  15 minutes. Each leg's age is shown; the row states `fresh_legs / total_legs`.
+- Basis is perp USDT against **Gate spot USDT**: one currency, one arithmetic, no conversion.
+  A USD spot price is shown separately and labelled, never folded in.
+- A row is `degraded` when fewer than two fresh legs exist, or any leg is delayed, or a leg
+  publishes no venue timestamp. The reason is printed on the row and summarised once above
+  the board.
+- A venue that keeps failing goes stale, then drops out of the composite after 15 minutes.
+  The board then reads clean on the legs that are actually answering.
 
 ## What this document could not trace
 

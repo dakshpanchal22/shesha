@@ -71,7 +71,11 @@ function renderMKT(el) {
     ['legs', 'LEGS'], ['basis_bps', 'BASIS bps'], ['funding_annual_pct', 'FUND %ann'],
     ['oi_usd', 'OPEN INT $'], ['vol_usd', 'VOL 24H $'], ['age', 'AGE'], ['q', 'Q']
   ];
-  el.innerHTML = `<table>
+  const stale = sorted.filter((r) => r.degraded).length;
+  const banner = stale
+    ? `<div class="banner">${stale} of ${sorted.length} assets are degraded: ${esc((sorted.find((r) => r.degraded) || {}).degraded_reason || 'inputs are stale')}. Rows marked DEG in the Q column are the affected ones.</div>`
+    : `<div class="banner ok">All ${sorted.length} assets are clean composites on fresh legs.</div>`;
+  el.innerHTML = banner + `<table>
     <thead><tr>${head.map(([key, label, cls]) => `<th class="${cls || ''}" data-sort="${key}">${label}${S.sort.key === key ? (S.sort.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('')}</tr></thead>
     <tbody>${sorted.map((r) => {
       const legs = `${r.fresh_legs}/${r.total_legs}`;
@@ -98,7 +102,8 @@ function renderMKT(el) {
     render();
   });
   el.querySelectorAll('tr[data-sym]').forEach((tr) => tr.onclick = () => go('DES', tr.dataset.sym));
-  $('ftr-src').textContent = `board ${S.board.count} assets · generated ${S.board.generated_at} · ${API || 'local'}`;
+  const gen = S.board.generated_at || S.board.as_of;
+  $('ftr-src').textContent = `board ${S.board.count} assets · generated ${gen ? new Date(gen).toISOString().replace('T', ' ').slice(0, 19) + 'Z' : '—'} · ${API || 'local'}`;
 }
 
 function renderDES(el) {
@@ -316,6 +321,19 @@ function tickClock() {
 }
 
 $('ftr-keys').innerHTML = Object.entries(SCREENS).map(([k, v]) => `<b>${v.keys}</b> ${v.title}`).join('  ·  ');
+
+// Boot screen: shows on every load, never holds a returning user past ~1.3s.
+(function boot() {
+  const el = $('boot');
+  if (!el) return;
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const t0 = Date.now();
+  const close = () => {
+    const wait = reduce ? 0 : Math.max(0, 700 - (Date.now() - t0));
+    setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 340); }, wait);
+  };
+  setTimeout(close, reduce ? 150 : 1300);
+})();
 
 fromHash();
 tickClock();

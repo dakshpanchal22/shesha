@@ -82,3 +82,29 @@ pre.doc{margin:0;padding:12px;white-space:pre-wrap;color:var(--text);font:11.5px
   .des .left canvas{min-height:300px}
   #cmdwrap .hint{display:none}
 }
+
+/* boot: the name reveals like a terminal, then the board. No spinner. */
+#boot{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:50;transition:opacity .32s ease}
+#boot.gone{opacity:0;pointer-events:none}
+.boot-inner{text-align:center}
+.boot-mark img{width:44px;height:44px;object-fit:contain;margin-bottom:14px}
+.boot-mark img[src=""]{display:none}
+.boot-name{font-size:20px;letter-spacing:.42em;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;width:0;margin:0 auto;border-right:1px solid var(--amber);animation:type 620ms steps(13,end) forwards, caret 640ms step-end 3}
+.boot-line{margin-top:16px;font-size:10px;letter-spacing:.22em;color:var(--dim);opacity:0;animation:fadein .3s ease .55s forwards}
+.boot-caret{display:inline-block;width:6px;height:10px;background:var(--amber);margin-left:6px;vertical-align:-1px;animation:blink 900ms step-end infinite}
+@keyframes type{to{width:13.4ch}}
+@keyframes caret{50%{border-color:transparent}}
+@keyframes fadein{to{opacity:1}}
+@keyframes blink{50%{opacity:0}}
+.banner{padding:6px 10px;border-bottom:1px solid var(--line);background:#1a1408;color:var(--amber);font-size:10.5px}
+.banner.ok{background:#08150f;color:var(--teal)}
+@media (prefers-reduced-motion: reduce){
+  .boot-name{animation:none;width:auto;border-right:0}
+  .boot-line{animation:none;opacity:1}
+  .boot-caret{animation:none}
+  #boot{transition:none}
+}
+@media (max-width:860px){
+  .boot-name{font-size:15px;letter-spacing:.28em}
+  .banner{font-size:9.5px;padding:5px 8px}
+}
