@@ -6,8 +6,11 @@
 //  3. currencies are never mixed. A composite is built inside one quote currency.
 //  4. a venue with no timestamp is marked as such and counted separately.
 
-export const FRESH_MS = 120000;   // 2 min: a leg older than this is delayed, and says so
-export const DEAD_MS = 900000;    // 15 min: excluded from the composite, still listed
+// The collector ticks every 5 minutes. A freshness window shorter than the tick would make a
+// healthy board read degraded between ticks, which trains the reader to ignore the warning.
+// So the window sits just over one tick, and anything older than three ticks leaves the composite.
+export const FRESH_MS = 390000;   // 6.5 min: one tick plus slack
+export const DEAD_MS = 1200000;   // 20 min: excluded from the composite, still listed
 
 export const median = (xs) => {
   const a = xs.filter((x) => Number.isFinite(x)).sort((p, q) => p - q);
