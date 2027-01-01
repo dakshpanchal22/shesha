@@ -88,7 +88,10 @@ but a 1.5 MB payload, Kraken 200, Coinbase 200, DefiLlama 200.
 ### Composite, basis and degradation in this build
 
 - A composite is the median of perp legs quoted in **USDT**, needing at least two legs inside
-  15 minutes. Each leg's age is shown; the row states `fresh_legs / total_legs`.
+  20 minutes. Each leg's age is shown; the row states `fresh_legs / total_legs`.
+- Freshness window: 6.5 minutes, deliberately just over the 5-minute collector tick. A shorter
+  window would make a healthy board read degraded between ticks, which teaches the reader to
+  ignore the warning. A leg not refreshed for 20 minutes is deleted, not carried.
 - Basis is perp USDT against **Gate spot USDT**: one currency, one arithmetic, no conversion.
   A USD spot price is shown separately and labelled, never folded in.
 - A row is `degraded` when fewer than two fresh legs exist, or any leg is delayed, or a leg
