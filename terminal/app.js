@@ -51,6 +51,7 @@ const SCREENS = {
 
 function render() {
   $('hdr-screen').textContent = SCREENS[S.screen] ? SCREENS[S.screen].title : S.screen;
+  setConn();
   renderNav();
   const el = $('screen');
   if (S.err) { el.innerHTML = `<div class="empty">${esc(S.err)}</div>`; return; }
@@ -64,7 +65,15 @@ function render() {
 
 function renderMKT(el) {
   const rows = (S.board && S.board.rows) || [];
-  if (!rows.length) { el.innerHTML = '<div class="empty">waiting for the first board…</div>'; return; }
+  if (!rows.length) {
+    el.innerHTML = `<div class="empty">
+      <div style="color:var(--down);letter-spacing:.14em;margin-bottom:8px">NO DATA</div>
+      <div>The collector has not stored a board yet, so there is nothing to show.</div>
+      <div id="empty-detail" class="dim" style="margin-top:8px">checking the last ingestion attempt…</div>
+    </div>`;
+    loadEmptyDetail();
+    return;
+  }
   const k = S.sort.key, dir = S.sort.dir;
   const sorted = [...rows].sort((a, b) => ((a[k] ?? -1e18) - (b[k] ?? -1e18)) * dir);
   const head = [
@@ -138,7 +147,7 @@ function renderDES(el) {
           <td>${px(p.price)}</td>
           <td class="${Math.abs(p.dev_bps || 0) > 10 ? 'amber' : ''}">${num(p.dev_bps)}</td>
           <td class="dim">${age(p.age_ms)}</td>
-          <td class="dim">${Number.isFinite(p.latency_ms) ? p.latency_ms : '—'}</td>
+          <td class="dim">${Number.isFinite(p.latency_ms) ? (p.latency_ms >= 0 ? p.latency_ms + 'ms' : '<span class="violet" title="venue clock is ahead of ours by ' + Math.abs(p.latency_ms) + 'ms">skew +' + Math.abs(p.latency_ms) + 'ms</span>') : '—'}</td>
         </tr>`).join('')}</tbody></table>
         <div class="panelhd">DERIVED <span class="r">computed by the engine</span></div>
         <div class="kv">
@@ -169,6 +178,23 @@ async function loadChart() {
     chart.setData(d.candles, { source: `${S.venue}.perp ${S.symbol}`, tf: S.tf });
   } catch (e) {
     chart.setData([], { source: 'candles failed: ' + e.message, tf: S.tf });
+  }
+}
+
+async function loadEmptyDetail() {
+  const box = $('empty-detail');
+  if (!box) return;
+  try {
+    const h = await api('/v1/health');
+    const runs = (h.runs || []).slice(0, 4);
+    if (!runs.length) { box.textContent = 'No ingestion attempt has been recorded at all.'; return; }
+    const when = new Date(runs[0].ts).toISOString().replace('T', ' ').slice(0, 19) + 'Z';
+    const fails = runs.filter((r) => !r.ok).map((r) => `${r.venue}: ${r.err || 'failed'}`);
+    box.innerHTML = `Last ingestion attempt ${when}.` +
+      (fails.length ? `<br><span style="color:var(--amber)">${esc(fails.join(' · '))}</span>` : '') +
+      (S.err ? `<br><span style="color:var(--down)">${esc(S.err)}</span>` : '');
+  } catch (e) {
+    box.innerHTML = `Could not read ingestion health either: <span style="color:var(--down)">${esc(e.message)}</span>`;
   }
 }
 
@@ -219,21 +245,41 @@ async function renderSYS(el) {
   try {
     const h = await api('/v1/health');
     const ing = (h.layers && h.layers.ingestion) || [];
+    const col = h.collector || {};
+    const mins = (ms) => (Number.isFinite(ms) ? (ms < 60000 ? Math.round(ms / 1000) + 's' : (ms / 60000).toFixed(1) + 'm') : 'never');
+    const card = (title, big, bigClass, rows) => `<div class="card"><h4>${title}</h4>
+      <div class="big ${bigClass}">${big}</div>
+      <div class="kv">${rows.map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join('')}</div></div>`;
+
+    const collectorState = col.last_error && (col.last_attempt_age_ms === null || col.last_attempt_age_ms < 600000)
+      ? ['FAILED', 'down'] : ['OK', 'teal'];
+
     el.innerHTML = `<div class="cards">
-      ${ing.map((i) => `<div class="card"><h4>${i.venue.toUpperCase()}</h4>
-        <div class="big ${i.ok ? 'teal' : 'down'}">${i.ok ? 'OK' : 'FAILED'}</div>
-        <div class="kv" style="border:0;padding:6px 0 0">
-          <div class="k">rows this tick</div><div class="v">${i.rows ?? '—'}</div>
-          <div class="k">fetch ms</div><div class="v">${i.ms ?? '—'}</div>
-          ${i.err ? `<div class="k">error</div><div class="v down">${esc(i.err)}</div>` : ''}
-        </div></div>`).join('')}
-      <div class="card"><h4>STORAGE</h4><div class="big">${h.storage || 'D1'}</div>
-        <div class="dim" style="margin-top:6px">${JSON.stringify(h.layers && h.layers.storage || {})}</div></div>
-      <div class="card"><h4>BOARD</h4><div class="big">${S.board ? S.board.count : '—'}</div>
-        <div class="dim" style="margin-top:6px">generated ${S.board ? S.board.generated_at : '—'}</div></div>
+      ${card('COLLECTOR', collectorState[0], collectorState[1], [
+        ['last attempt', h.collector && h.collector.last_attempt_ts ? new Date(h.collector.last_attempt_ts).toISOString().slice(11, 19) + 'Z · ' + mins(h.collector.last_attempt_age_ms) + ' ago' : 'never'],
+        ['last success', h.collector && h.collector.last_success_ts ? new Date(h.collector.last_success_ts).toISOString().slice(11, 19) + 'Z' : 'never'],
+        ['last error', h.collector && h.collector.last_error ? '<span class="down">' + esc(h.collector.last_error) + '</span>' : 'none recorded']
+      ])}
+      ${card('BOARD', S.board ? String(S.board.count) : '—', S.board && S.board.count ? 'teal' : 'down', [
+        ['generated', S.board && (S.board.generated_at || S.board.as_of) ? new Date(S.board.generated_at || S.board.as_of).toISOString().replace('T', ' ').slice(0, 19) + 'Z' : 'never'],
+        ['age', S.board && (S.board.generated_at || S.board.as_of) ? mins(Date.now() - new Date(S.board.generated_at || S.board.as_of).getTime()) : '—'],
+        ['rows served', S.board ? String((S.board.rows || []).length) : '0']
+      ])}
+      ${card('STORAGE', (h.layers && h.layers.storage && h.layers.storage.quotes != null) ? String(h.layers.storage.quotes) + ' legs' : '—', '', [
+        ['quote rows', String((h.layers.storage || {}).quotes ?? '—')],
+        ['history rows', String((h.layers.storage || {}).quote_hist ?? '—')],
+        ['alerts', String((h.layers.storage || {}).alerts ?? '—')]
+      ])}
+      ${ing.map((i) => card(i.venue.toUpperCase(), i.ok ? 'OK' : 'FAILED', i.ok ? 'teal' : 'down', [
+        ['rows this tick', String(i.rows ?? '—')],
+        ['fetch ms', String(i.ms ?? '—')],
+        ['last success', Number.isFinite(i.last_ok_age_ms) ? mins(i.last_ok_age_ms) + ' ago' : 'never'],
+        ['last attempt', mins(i.attempt_age_ms) + ' ago'],
+        ...(i.err ? [['error', '<span class="down">' + esc(i.err) + '</span>']] : [])
+      ])).join('')}
     </div>`;
   } catch (e) {
-    el.innerHTML = `<div class="empty">health failed: ${esc(e.message)}</div>`;
+    el.innerHTML = `<div class="empty">health failed: ${esc(e.message)}<br><span class="dim">this screen cannot report health it could not read</span></div>`;
   }
 }
 
@@ -295,15 +341,32 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------------- polling ----------------
+// The pill is a claim about data, not about HTTP. It reads the age of the last real
+// ingestion and says "no data" when there is none, with the attempt time and the error.
+function setConn() {
+  const el = $('conn');
+  if (!el) return;
+  if (S.err) { el.textContent = 'offline'; el.className = 'pill bad'; return; }
+  const rows = (S.board && S.board.rows) || [];
+  if (!rows.length) { el.textContent = 'no data'; el.className = 'pill bad'; return; }
+  const freshest = Math.min(...rows.map((r) => (Number.isFinite(r.stalest_ms) ? r.stalest_ms : Infinity)));
+  const mins = freshest / 60000;
+  if (!Number.isFinite(mins)) { el.textContent = 'no data'; el.className = 'pill bad'; return; }
+  if (mins > 15) { el.textContent = 'stale ' + mins.toFixed(0) + 'm'; el.className = 'pill warn'; return; }
+  el.textContent = 'live ' + (mins < 1 ? '<1m' : Math.round(mins) + 'm');
+  el.className = 'pill ok';
+}
+
 async function loadBoard() {
   try {
     const d = await api('/v1/board?limit=120&min_vol=200000');
     S.board = d; S.boardAt = Date.now(); S.err = null;
-    $('conn').textContent = 'live'; $('conn').className = 'pill ok';
+    setConn();
     if (S.screen === 'MKT' || S.screen === 'LAG') render();
+    if (!((d.rows || []).length)) render();
   } catch (e) {
     S.err = 'board failed: ' + e.message;
-    $('conn').textContent = 'offline'; $('conn').className = 'pill bad';
+    setConn();
     render();
   }
 }
@@ -349,8 +412,5 @@ render();
 loadBoard();
 if (S.screen === 'DES') loadSym();
 setInterval(loadBoard, 20000);
-// While a screen is open it also pokes the collector, so the store keeps filling even
-// when the scheduled trigger is not the thing keeping it alive.
-setInterval(() => { fetch(API + '/collect', { cache: 'no-store' }).catch(() => {}); }, 300000);
 setInterval(() => { if (S.screen === 'DES') loadSym(); }, 15000);
 setInterval(() => { if (S.screen === 'DES') loadChart(); }, 45000);
